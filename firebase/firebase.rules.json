@@ -1,0 +1,50 @@
+{
+  "rules": {
+    "scp_global": {
+      ".read": "auth != null",
+      "server": {
+        ".write": false
+      },
+      "players": {
+        ".write": false
+      },
+      "verify_codes": {
+        "$userId": {
+          ".read": "auth != null",
+          ".write": "auth != null && !newData.exists()"
+        }
+      },
+      "verify_req": {
+        "$userId": {
+          ".write": "auth != null && newData.hasChildren(['requestedAt', 'username'])",
+          ".validate": "newData.child('requestedAt').isNumber() && newData.child('username').isString() && newData.child('username').val().length <= 64"
+        }
+      },
+      "users": {
+        "$uid": {
+          ".read": "auth != null && auth.uid == $uid",
+          ".write": "auth != null && auth.uid == $uid && newData.hasChildren(['robloxId', 'username', 'verifiedAt'])",
+          ".validate": "newData.child('robloxId').isString() && newData.child('username').isString() && newData.child('verifiedAt').isNumber()"
+        }
+      },
+      "messages": {
+        ".indexOn": [
+          "serverTime"
+        ],
+        "$msgId": {
+          ".write": "auth != null && !data.exists() && newData.child('senderId').val() == root.child('scp_global/users/' + auth.uid + '/robloxId').val()",
+          ".validate": "newData.hasChildren(['id', 'senderId', 'text', 'mode', 'serverTime']) && newData.child('id').isString() && newData.child('senderId').isString() && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 240 && newData.child('mode').isString() && newData.child('mode').val().matches(/^(normal|radio|whisper|shout)$/) && newData.child('serverTime').isNumber()"
+        }
+      },
+      "chat_logs": {
+        ".indexOn": [
+          "serverTime"
+        ],
+        "$msgId": {
+          ".write": "auth != null && !data.exists() && newData.exists() && newData.child('senderId').val() == root.child('scp_global/users/' + auth.uid + '/robloxId').val()",
+          ".validate": "newData.hasChildren(['id', 'senderId', 'text', 'mode', 'serverTime']) && newData.child('text').isString() && newData.child('text').val().length <= 240"
+        }
+      }
+    }
+  }
+}

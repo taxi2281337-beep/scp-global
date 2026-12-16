@@ -1,0 +1,38 @@
+cmake_minimum_required(VERSION 3.21)
+project(scp_global_overlay LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+include(FetchContent)
+FetchContent_Declare(
+    nlohmann_json
+    URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
+)
+FetchContent_MakeAvailable(nlohmann_json)
+
+set(SCP_FIREBASE_HOST "" CACHE STRING "Firebase RTDB hostname")
+set(SCP_FIREBASE_ROOT "/scp_global" CACHE STRING "Firebase root node")
+set(SCP_FIREBASE_API_KEY "" CACHE STRING "Firebase Web API key")
+
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS
+    "src/*.cpp"
+    "src/*.hpp"
+)
+
+add_executable(scp_global_overlay WIN32 ${SOURCES} resources/app.rc)
+
+target_include_directories(scp_global_overlay PRIVATE src)
+target_compile_definitions(scp_global_overlay PRIVATE
+    UNICODE
+    _UNICODE
+    NOMINMAX
+    SCP_FIREBASE_HOST="${SCP_FIREBASE_HOST}"
+    SCP_FIREBASE_ROOT="${SCP_FIREBASE_ROOT}"
+    SCP_FIREBASE_API_KEY="${SCP_FIREBASE_API_KEY}"
+)
+
+target_link_libraries(scp_global_overlay PRIVATE
+    nlohmann_json::nlohmann_json
+    d2d1 dwrite dxgi d3d11 winhttp dwmapi shell32 comctl32
+)

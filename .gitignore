@@ -1,0 +1,31 @@
+# Build outputs & binaries
+build/
+dist/
+**/build/
+**/dist/
+*.exe
+*.dll
+*.pdb
+*.apk
+*.aab
+*.dex
+
+# Signing keys & local secrets
+*.jks
+*.keystore
+*.p12
+.env
+.env.local
+desktop/config.json
+web-ios/config.js
+
+# IDE & OS clutter
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

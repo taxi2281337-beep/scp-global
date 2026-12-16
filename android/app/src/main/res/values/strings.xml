@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SCP Global</string>
+    <string name="notif_channel_name">SCP Global Overlay</string>
+    <string name="notif_channel_desc">Floating RP chat overlay over Roblox</string>
+    <string name="notif_title">SCP Global активен</string>
+    <string name="notif_text">Нажми на кнопку SCP поверх Roblox, чтобы открыть чат</string>
+</resources>

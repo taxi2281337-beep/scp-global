@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SCP Global">
+<meta name="theme-color" content="#0D1117">
+<title>SCP Global — iOS</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="config.js"></script>
+<style>
+  :root {
+    --bg: #0D1117;
+    --panel: #131924;
+    --border: #243044;
+    --text: #F1F5F9;
+    --muted: #8B9BB4;
+    --accent: #48DC90;
+    --radio: #38BDF8;
+    --rb: #A78BFA;
+    --warn: #F59E0B;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; width: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .app {
+    display: flex; flex-direction: column; height: 100dvh; width: 100%;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; background: var(--panel);
+    border-bottom: 1px solid var(--border); gap: 8px; flex-shrink: 0;
+  }
+  .brand { display: flex; flex-direction: column; min-width: 0; }
+  .brand-title { font-size: 14px; font-weight: 700; letter-spacing: 0.4px; }
+  .brand-status { font-size: 11px; color: var(--warn); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand-status.online { color: var(--accent); }
+  .top-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .chip {
+    border: 1px solid #334155; background: #1C2536; color: #CBD5E1;
+    border-radius: 7px; padding: 6px 9px; font-size: 11px; font-weight: 700;
+    cursor: pointer; user-select: none;
+  }
+  .chip.active-green { background: #163A28; border-color: var(--accent); color: #DCFCE7; }
+  .chip.active-blue { background: #0B4F78; border-color: var(--radio); color: #E0F2FE; }
+  .chip:active { opacity: 0.75; }
+  .feed {
+    flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 10px 14px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .msg { font-size: 14px; line-height: 1.38; word-wrap: break-word; }
+  .msg-time { color: #64748B; font-size: 12px; margin-right: 4px; font-variant-numeric: tabular-nums; }
+  .msg-tag-radio { color: var(--radio); font-weight: 700; margin-right: 4px; }
+  .msg-tag-rb { color: var(--rb); font-weight: 600; margin-right: 4px; }
+  .msg-name { color: var(--accent); font-weight: 700; margin-right: 4px; }
+  .msg-name.radio { color: #7DD3FC; }
+  .msg-sys { color: var(--muted); font-size: 12px; }
+  .composer {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 12px; background: var(--panel);
+    border-top: 1px solid var(--border); flex-shrink: 0;
+  }
+  .composer input {
+    flex: 1; min-width: 0; height: 40px; border-radius: 8px;
+    border: 1px solid #2E3B52; background: #0D131C; color: var(--text);
+    padding: 0 12px; font-size: 16px; outline: none;
+  }
+  .composer input:focus { border-color: var(--accent); }
+  .send-btn {
+    height: 40px; padding: 0 14px; border-radius: 8px; border: none;
+    background: #1F8A52; color: #FFFFFF; font-size: 15px; font-weight: 700;
+    cursor: pointer; flex-shrink: 0;
+  }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(7, 10, 15, 0.86);
+    display: none; align-items: center; justify-content: center;
+    padding: 18px; z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 390px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; }
+  .modal-title { font-size: 16px; font-weight: 700; }
+  .modal-badge { font-size: 12px; color: var(--warn); }
+  .modal-badge.ok { color: var(--accent); }
+  .field {
+    width: 100%; height: 42px; border-radius: 8px;
+    border: 1px solid #2D3B50; background: #0D131C; color: var(--text);
+    padding: 0 12px; font-size: 16px; outline: none;
+  }
+  .btn {
+    width: 100%; height: 42px; border-radius: 8px; border: 1px solid #334155;
+    font-size: 14px; font-weight: 700; color: #FFFFFF; cursor: pointer;
+  }
+  .btn-blue { background: #1D4ED8; }
+  .btn-green { background: #1F8A52; }
+  .btn-gray { background: #263144; color: #CBD5E1; }
+  .modal-status { font-size: 12px; color: #CBD5E1; min-height: 16px; line-height: 1.35; }
+  .pip-hidden {
+    position: fixed; width: 1px; height: 1px; opacity: 0.001; pointer-events: none; bottom: 0; right: 0;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-title">SCP GLOBAL • iOS</div>
+      <div id="serverStatus" class="brand-status">Подключение к Firebase...</div>
+    </div>
+    <div class="top-actions">
+      <button id="pipBtn" class="chip" type="button">PiP</button>
+      <button id="proxBtn" class="chip" type="button">ВСЕ</button>
+      <button id="accBtn" class="chip" type="button">АКК</button>
+    </div>
+  </div>
+  <div id="feed" class="feed"></div>
+  <form id="composerForm" class="composer" autocomplete="off">
+    <button id="modeBtn" class="chip" type="button">ЧАТ</button>
+    <input id="msgInput" type="text" placeholder="Сообщение..." maxlength="240" enterkeyhint="send">
+    <button class="send-btn" type="submit">➤</button>
+  </form>
+</div>
+
+<div id="accModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">Привязка аккаунта Roblox</div>
+      <button id="closeModalBtn" class="chip" type="button">✕</button>
+    </div>
+    <div id="accBadge" class="modal-badge">Аккаунт не привязан</div>
+    <input id="nickInput" class="field" type="text" placeholder="Ник на сервере или Roblox ID" autocomplete="off" autocapitalize="none">
+    <button id="reqCodeBtn" class="btn btn-blue" type="button">Получить 4-значный код в игре</button>
+    <input id="codeInput" class="field" type="text" inputmode="numeric" maxlength="4" placeholder="4 цифры с таблички над головой">
+    <button id="verifyBtn" class="btn btn-green" type="button">Подтвердить код</button>
+    <div id="modalStatus" class="modal-status"></div>
+    <button id="logoutBtn" class="btn btn-gray" type="button">Сбросить привязку</button>
+  </div>
+</div>
+
+<canvas id="pipCanvas" class="pip-hidden" width="640" height="360"></canvas>
+<video id="pipVideo" class="pip-hidden" muted playsinline autoplay></video>
+
+<script>
+(() => {
+  const cfg = window.SCP_CONFIG || {};
+  const host = String(cfg.FIREBASE_HOST || "").replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  const rootPath = String(cfg.FIREBASE_ROOT || "/scp_global");
+  const FB_BASE = host ? ("https://" + host + (rootPath.startsWith("/") ? rootPath : "/" + rootPath)) : "";
+  const WEB_API_KEY = String(cfg.WEB_API_KEY || "");
+
+  const state = {
+    authToken: "",
+    refreshToken: localStorage.getItem("scp_refresh_token") || "",
+    authUid: "",
+    tokenExpiresAt: 0,
+    userId: localStorage.getItem("scp_uid") || "",
+    username: localStorage.getItem("scp_uname") || "",
+    verified: localStorage.getItem("scp_verified") === "1",
+    proximity: localStorage.getItem("scp_prox") === "1",
+    radioMode: false,
+    players: {},
+    serverOnline: false,
+    onlineCount: 0,
+    seenIds: new Set(),
+    history: [],
+    initialSeeded: false,
+    pipReady: false
+  };
+
+  const el = {
+    serverStatus: document.getElementById("serverStatus"),
+    pipBtn: document.getElementById("pipBtn"),
+    proxBtn: document.getElementById("proxBtn"),
+    accBtn: document.getElementById("accBtn"),
+    feed: document.getElementById("feed"),
+    modeBtn: document.getElementById("modeBtn"),
+    msgInput: document.getElementById("msgInput"),
+    composerForm: document.getElementById("composerForm"),
+    accModal: document.getElementById("accModal"),
+    closeModalBtn: document.getElementById("closeModalBtn"),
+    accBadge: document.getElementById("accBadge"),
+    nickInput: document.getElementById("nickInput"),
+    reqCodeBtn: document.getElementById("reqCodeBtn"),
+    codeInput: document.getElementById("codeInput"),
+    verifyBtn: document.getElementById("verifyBtn"),
+    modalStatus: document.getElementById("modalStatus"),
+    logoutBtn: document.getElementById("logoutBtn"),
+    pipCanvas: document.getElementById("pipCanvas"),
+    pipVideo: document.getElementById("pipVideo")
+  };
+
+  async function ensureToken(forceRefresh = false) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!forceRefresh && state.authToken && nowSec < state.tokenExpiresAt - 300) {
+      return state.authToken;
+    }
+    if (!WEB_API_KEY) return "";
+
+    if (state.refreshToken) {
+      try {
+        const r = await fetch("https://securetoken.googleapis.com/v1/token?key=" + encodeURIComponent(WEB_API_KEY), {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(state.refreshToken)
+        });
+        if (r.ok) {
+          const d = await r.json();
+          if (d.id_token) {
+            state.authToken = d.id_token;
+            state.refreshToken = d.refresh_token || state.refreshToken;
+            state.authUid = d.user_id || state.authUid;
+            state.tokenExpiresAt = nowSec + Number(d.expires_in || 3600);
+            localStorage.setItem("scp_refresh_token", state.refreshToken);
+            return state.authToken;
+          }
+        }
+      } catch (_) {}
+    }
+
+    try {
+      const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + encodeURIComponent(WEB_API_KEY), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ returnSecureToken: true })
+      });
+      if (r.ok) {
+        const d = await r.json();
+        if (d.idToken && d.localId) {
+          state.authToken = d.idToken;
+          state.refreshToken = d.refreshToken || "";
+          state.authUid = d.localId;
+          state.tokenExpiresAt = nowSec + Number(d.expiresIn || 3600);
+          if (state.refreshToken) localStorage.setItem("scp_refresh_token", state.refreshToken);
+          return state.authToken;
+        }
+      }
+    } catch (_) {}
+    return state.authToken;
+  }
+
+  function withAuth(path, tok) {
+    const url = FB_BASE + path;
+    if (!tok) return url;
+    return url + (url.includes("?") ? "&auth=" : "?auth=") + encodeURIComponent(tok);
+  }
+
+  async function fbReq(path, method = "GET", body = null) {
+    if (!FB_BASE) return { ok: false, status: 0, data: null, raw: "" };
+    let tok = await ensureToken(false);
+    const run = async (t) => {
+      const opts = { method, headers: { "Accept": "application/json" } };
+      if (body !== null) {
+        opts.headers["Content-Type"] = "application/json";
+        opts.body = JSON.stringify(body);
+      }
+      const resp = await fetch(withAuth(path, t), opts);
+      const text = await resp.text();
+      let json = null;
+      try { json = text && text !== "null" ? JSON.parse(text) : null; } catch (_) {}
+      return { ok: resp.ok, status: resp.status, data: json, raw: text };
+    };
+    let res = await run(tok);
+    if (res.status === 401) {
+      tok = await ensureToken(true);
+      res = await run(tok);
+    }
+    return res;
+  }
+
+  async function bindVerifiedAccount(robloxUid, username) {
+    await ensureToken(false);
+    if (!state.authUid || !robloxUid) return false;
+    const r = await fbReq("/users/" + state.authUid + ".json", "PUT", {
+      robloxId: String(robloxUid),
+      username: String(username || robloxUid),
+      verifiedAt: Math.floor(Date.now() / 1000)
+    });
+    return r.ok;
+  }
+
+  async function resolvePlayerFromServer(nickOrId) {
+    const cleaned = (nickOrId || "").trim().replace(/^@/, "");
+    if (!cleaned) return { ok: false, error: "Введи ник или Roblox ID" };
+
+    const r = await fbReq("/players.json", "GET");
+    const players = (r.ok && r.data && typeof r.data === "object") ? r.data : {};
+    state.players = players;
+
+    if (/^\d+$/.test(cleaned)) {
+      const rec = players[cleaned];
+      return { ok: true, userId: cleaned, username: (rec && rec.username) ? String(rec.username) : cleaned };
+    }
+
+    const lower = cleaned.toLowerCase();
+    let fallback = null;
+    for (const key of Object.keys(players)) {
+      const p = players[key];
+      if (!p || typeof p !== "object") continue;
+      const uname = String(p.username || "");
+      if (uname.toLowerCase() === lower) {
+        const found = { ok: true, userId: String(p.userId || key), username: uname };
+        if (p.online) return found;
+        fallback = found;
+      }
+    }
+    return fallback || { ok: false, error: "Игрок «" + cleaned + "» не найден на сервере." };
+  }
+
+  function addSystem(text) {
+    const div = document.createElement("div");
+    div.className = "msg msg-sys";
+    div.textContent = text;
+    el.feed.appendChild(div);
+    while (el.feed.children.length > 65) el.feed.removeChild(el.feed.firstChild);
+    el.feed.scrollTop = el.feed.scrollHeight;
+  }
+
+  function formatTime(sec) {
+    const d = new Date(sec && sec > 0 ? sec * 1000 : Date.now());
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+
+  function appendMessage(m) {
+    state.history.push(m);
+    if (state.history.length > 60) state.history.shift();
+    const row = document.createElement("div");
+    row.className = "msg";
+
+    const t = document.createElement("span");
+    t.className = "msg-time";
+    t.textContent = "[" + formatTime(m.serverTime) + "]";
+    row.appendChild(t);
+
+    if (m.mode === "radio") {
+      const tag = document.createElement("span");
+      tag.className = "msg-tag-radio";
+      tag.textContent = "[РАЦИЯ]";
+      row.appendChild(tag);
+    } else if (m.mode === "roblox_chat") {
+      const tag = document.createElement("span");
+      tag.className = "msg-tag-rb";
+      tag.textContent = "[RB]";
+      row.appendChild(tag);
+    }
+
+    const name = document.createElement("span");
+    name.className = "msg-name" + (m.mode === "radio" ? " radio" : "");
+    name.textContent = (m.senderName || m.senderId || "Игрок") + ":";
+    row.appendChild(name);
+
+    const body = document.createElement("span");
+    body.textContent = m.text || "";
+    row.appendChild(body);
+
+    el.feed.appendChild(row);
+    while (el.feed.children.length > 65) el.feed.removeChild(el.feed.firstChild);
+    el.feed.scrollTop = el.feed.scrollHeight;
+    renderPipCanvas();
+  }
+
+  function passesProximity(m) {
+    if (!state.proximity || m.mode === "radio") return true;
+    if (state.userId && String(m.senderId) === String(state.userId)) return true;
+    const me = state.players[state.userId];
+    const sender = state.players[m.senderId];
+    if (!me || !sender || !me.position || !sender.position) return true;
+    const dx = (me.position.x || 0) - (sender.position.x || 0);
+    const dy = (me.position.y || 0) - (sender.position.y || 0);
+    const dz = (me.position.z || 0) - (sender.position.z || 0);
+    return Math.sqrt(dx * dx + dy * dy + dz * dz) <= 25.0 && Math.abs(dy) <= 18.0;
+  }
+
+  function refreshUI() {
+    el.serverStatus.textContent = state.serverOnline
+      ? ("● ОНЛАЙН (" + state.onlineCount + ")" + (state.verified ? (" • " + state.username) : " • Не привязан"))
+      : ("○ ОФФЛАЙН" + (state.verified ? (" • " + state.username) : ""));
+    el.serverStatus.className = "brand-status" + (state.serverOnline ? " online" : "");
+    el.proxBtn.textContent = state.proximity ? "25м" : "ВСЕ";
+    el.proxBtn.className = "chip" + (state.proximity ? " active-green" : "");
+    el.modeBtn.textContent = state.radioMode ? "РАЦИЯ" : "ЧАТ";
+    el.modeBtn.className = "chip" + (state.radioMode ? " active-blue" : "");
+    el.accBtn.textContent = state.verified ? "✓ АКК" : "ВОЙТИ";
+    el.accBtn.className = "chip" + (state.verified ? " active-green" : "");
+    el.accBadge.textContent = (state.verified && state.userId)
+      ? ("✓ Привязан: " + state.username + " (ID: " + state.userId + ")")
+      : "Аккаунт не привязан";
+    el.accBadge.className = "modal-badge" + (state.verified ? " ok" : "");
+    renderPipCanvas();
+  }
+
+  function renderPipCanvas() {
+    const ctx = el.pipCanvas.getContext("2d");
+    const W = el.pipCanvas.width, H = el.pipCanvas.height;
+    ctx.fillStyle = "#0D1117";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#131924";
+    ctx.fillRect(0, 0, W, 44);
+    ctx.fillStyle = state.serverOnline ? "#48DC90" : "#F59E0B";
+    ctx.font = "bold 20px -apple-system, sans-serif";
+    ctx.fillText((state.serverOnline ? "● " : "○ ") + "SCP GLOBAL" + (state.serverOnline ? (" (" + state.onlineCount + ")") : ""), 16, 29);
+
+    const recent = state.history.slice(-7);
+    let y = 78;
+    ctx.font = "22px -apple-system, sans-serif";
+    if (recent.length === 0) {
+      ctx.fillStyle = "#8B9BB4";
+      ctx.fillText("Ожидание сообщений...", 16, y);
+      return;
+    }
+    for (const m of recent) {
+      const prefix = (m.mode === "radio" ? "[R] " : (m.mode === "roblox_chat" ? "[RB] " : "")) + (m.senderName || "Игрок") + ": ";
+      const line = prefix + (m.text || "");
+      ctx.fillStyle = m.mode === "radio" ? "#7DD3FC" : "#F1F5F9";
+      ctx.fillText(line.length > 46 ? (line.slice(0, 45) + "…") : line, 16, y);
+      y += 38;
+      if (y > H - 14) break;
+    }
+  }
+
+  async function togglePip() {
+    try {
+      renderPipCanvas();
+      if (!state.pipReady) {
+        if (!el.pipCanvas.captureStream) {
+          addSystem("Этот браузер не поддерживает PiP. Открой в Safari на iOS.");
+          return;
+        }
+        el.pipVideo.srcObject = el.pipCanvas.captureStream(4);
+        await el.pipVideo.play();
+        state.pipReady = true;
+      }
+      if (typeof el.pipVideo.webkitSetPresentationMode === "function") {
+        el.pipVideo.webkitSetPresentationMode(el.pipVideo.webkitPresentationMode === "picture-in-picture" ? "inline" : "picture-in-picture");
+      } else if (document.pictureInPictureEnabled) {
+        if (document.pictureInPictureElement) await document.exitPictureInPicture();
+        else await el.pipVideo.requestPictureInPicture();
+      }
+    } catch (e) {
+      addSystem("PiP недоступен: " + (e && e.message ? e.message : "заблокировано iOS"));
+    }
+  }
+
+  async function pollMessages(seedOnly) {
+    try {
+      let r = await fbReq('/messages.json?orderBy=%22serverTime%22&limitToLast=25', "GET");
+      if (!r.ok) r = await fbReq("/messages.json", "GET");
+      if (!r.ok || !r.data || typeof r.data !== "object") {
+        if (seedOnly) state.initialSeeded = true;
+        return;
+      }
+      const nowSec = Math.floor(Date.now() / 1000);
+      const fresh = [];
+      for (const k of Object.keys(r.data)) {
+        const item = r.data[k];
+        if (!item || typeof item !== "object") continue;
+        const id = String(item.id || k);
+        const st = Number(item.serverTime || 0);
+        if (st > 1700000000 && (nowSec - st) > 180) { state.seenIds.add(id); continue; }
+        if (state.seenIds.has(id)) continue;
+        state.seenIds.add(id);
+        if (seedOnly) continue;
+        const pl = state.players[String(item.senderId || "")];
+        const m = {
+          id,
+          senderId: String(item.senderId || ""),
+          senderName: (pl && pl.username) ? String(pl.username) : String(item.senderName || item.senderId || ""),
+          senderTeam: (pl && pl.team) ? String(pl.team) : String(item.senderTeam || ""),
+          text: String(item.text || ""),
+          mode: String(item.mode || "normal"),
+          channel: String(item.channel || ""),
+          serverTime: st
+        };
+        if (m.text) fresh.push(m);
+      }
+      if (seedOnly) { state.initialSeeded = true; return; }
+      fresh.sort((a, b) => (a.serverTime - b.serverTime) || a.id.localeCompare(b.id));
+      for (const m of fresh) if (passesProximity(m)) appendMessage(m);
+    } catch (_) {}
+  }
+
+  async function pollMeta() {
+    try {
+      const [rp, rs] = await Promise.all([fbReq("/players.json", "GET"), fbReq("/server.json", "GET")]);
+      if (rp.ok && rp.data && typeof rp.data === "object") state.players = rp.data;
+      if (rs.ok && rs.data && typeof rs.data === "object") {
+        const lu = Number(rs.data.lastUpdate || 0);
+        state.onlineCount = Number(rs.data.onlineCount || 0);
+        state.serverOnline = (lu > 0 && Math.abs(Math.floor(Date.now() / 1000) - lu) <= 35);
+      } else {
+        state.serverOnline = false;
+      }
+      refreshUI();
+    } catch (_) {}
+  }
+
+  el.composerForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = el.msgInput.value.trim();
+    if (!text) return;
+    if (!state.verified || !state.userId) {
+      el.accModal.classList.add("open");
+      el.modalStatus.textContent = "Сначала привяжи аккаунт Roblox.";
+      return;
+    }
+    el.msgInput.value = "";
+    const nowSec = Math.floor(Date.now() / 1000);
+    const msgId = "m_" + nowSec + "_" + state.userId + "_" + Math.floor(1000 + Math.random() * 9000);
+    state.seenIds.add(msgId);
+    const me = state.players[state.userId];
+    const payload = {
+      id: msgId,
+      senderId: state.userId,
+      senderName: state.username || state.userId,
+      senderTeam: (me && me.team) ? String(me.team) : "",
+      text,
+      mode: state.radioMode ? "radio" : "normal",
+      channel: state.radioMode ? "SITE" : "",
+      serverTime: nowSec
+    };
+    appendMessage(payload);
+    const r = await fbReq("/messages/" + msgId + ".json", "PUT", payload);
+    if (!r.ok) addSystem("Не отправлено (HTTP " + r.status + ")");
+    else fbReq("/chat_logs/" + msgId + ".json", "PUT", payload).catch(() => {});
+  });
+
+  el.modeBtn.addEventListener("click", () => { state.radioMode = !state.radioMode; refreshUI(); });
+  el.proxBtn.addEventListener("click", () => {
+    state.proximity = !state.proximity;
+    localStorage.setItem("scp_prox", state.proximity ? "1" : "0");
+    refreshUI();
+  });
+  el.pipBtn.addEventListener("click", togglePip);
+  el.accBtn.addEventListener("click", () => {
+    el.nickInput.value = state.username || "";
+    el.modalStatus.textContent = "";
+    el.accModal.classList.add("open");
+  });
+  el.closeModalBtn.addEventListener("click", () => el.accModal.classList.remove("open"));
+  el.accModal.addEventListener("click", (ev) => { if (ev.target === el.accModal) el.accModal.classList.remove("open"); });
+
+  el.reqCodeBtn.addEventListener("click", async () => {
+    el.modalStatus.textContent = "Ищу игрока на сервере...";
+    const res = await resolvePlayerFromServer(el.nickInput.value);
+    if (!res.ok) { el.modalStatus.textContent = res.error; return; }
+    el.nickInput.value = res.username;
+    const r = await fbReq("/verify_req/" + res.userId + ".json", "PUT", {
+      requestedAt: Math.floor(Date.now() / 1000),
+      username: res.username
+    });
+    el.modalStatus.textContent = r.ok
+      ? "Запрос отправлен! Посмотри табличку «КОД: XXXX» над головой персонажа."
+      : ("Ошибка сервера (HTTP " + r.status + ").");
+  });
+
+  el.verifyBtn.addEventListener("click", async () => {
+    const cleanCode = (el.codeInput.value || "").replace(/\D/g, "");
+    if (cleanCode.length !== 4) { el.modalStatus.textContent = "Введи 4 цифры кода."; return; }
+    el.modalStatus.textContent = "Проверяю код...";
+    const res = await resolvePlayerFromServer(el.nickInput.value);
+    if (!res.ok) { el.modalStatus.textContent = res.error; return; }
+    const r = await fbReq("/verify_codes/" + res.userId + ".json", "GET");
+    if (!r.ok || !r.data || !r.data.code) {
+      el.modalStatus.textContent = "Код не найден. Сначала нажми «Получить 4-значный код в игре».";
+      return;
+    }
+    if (String(r.data.code) === cleanCode) {
+      state.userId = res.userId;
+      state.username = String(r.data.username || res.username);
+      state.verified = true;
+      localStorage.setItem("scp_uid", state.userId);
+      localStorage.setItem("scp_uname", state.username);
+      localStorage.setItem("scp_verified", "1");
+      fbReq("/verify_codes/" + res.userId + ".json", "DELETE").catch(() => {});
+      await bindVerifiedAccount(state.userId, state.username);
+      el.codeInput.value = "";
+      el.modalStatus.textContent = "Готово! Аккаунт " + state.username + " привязан.";
+      refreshUI();
+      setTimeout(() => el.accModal.classList.remove("open"), 700);
+    } else {
+      el.modalStatus.textContent = "Код не совпал. Проверь 4 цифры над головой.";
+    }
+  });
+
+  el.logoutBtn.addEventListener("click", () => {
+    state.userId = ""; state.username = ""; state.verified = false;
+    localStorage.removeItem("scp_uid");
+    localStorage.removeItem("scp_uname");
+    localStorage.removeItem("scp_verified");
+    el.modalStatus.textContent = "Привязка сброшена.";
+    refreshUI();
+  });
+
+  (async () => {
+    refreshUI();
+    if (!FB_BASE) {
+      addSystem("Не найден config.js. Скопируй config.example.js -> config.js и укажи Firebase.");
+      return;
+    }
+    addSystem("SCP Global iOS готов.");
+    await ensureToken(false);
+    if (state.verified && state.userId) bindVerifiedAccount(state.userId, state.username).catch(() => {});
+    await pollMeta();
+    await pollMessages(true);
+    if (!state.verified) el.accModal.classList.add("open");
+    setInterval(() => pollMessages(false), 1200);
+    setInterval(() => pollMeta(), 5000);
+  })();
+})();
+</script>
+</body>
+</html>
