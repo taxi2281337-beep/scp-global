@@ -1,62 +1,146 @@
-# SCP Global — Cross-Platform RP Chat Overlay
+# SCP Global
 
-Cross-platform in-game RP chat system for Roblox SCP:RP custom servers (Area-124), featuring real-time 3D bubbles, radio channels, proximity filtering, and 4-digit in-game account verification.
+**SCP Global** — кроссплатформенная система RP-чата для SCP: Roleplay. Проект разрабатывается для пользовательских серверов и позволяет организовать общение игроков независимо от того, каким клиентом они пользуются — Windows или Android.
 
-## Architecture
+Основная задача SCP Global — сделать игровой чат более подходящим для ролевой игры. Вместо привычного списка сообщений система использует сообщения над персонажами, учитывает расстояние между игроками и поддерживает отдельные каналы общения.
+
+Проект включает два клиентских приложения и серверную часть, которая обеспечивает передачу игровых данных.
+
+## Возможности
+
+- **3D RP-чат.** Сообщения отображаются над персонажами, а не только в отдельном окне.
+- **Дистанция отображения.** Видимость сообщений ограничивается расстоянием между игроками.
+- **Радиосвязь.** Отдельные каналы позволяют организовать общение через внутриигровую радиосвязь.
+- **Игровые аккаунты.** Для подтверждения связи между игровым профилем и клиентом используется четырёхзначный код.
+- **Общая система сообщений.** Пользователи Windows и Android могут обмениваться сообщениями через одну инфраструктуру.
+- **Firebase.** Для синхронизации и хранения необходимых данных используется Firebase Realtime Database.
+
+## Архитектура
+
+Система построена на взаимодействии нескольких компонентов. Серверная интеграция получает игровые данные и передаёт их в Firebase, после чего клиентские приложения обрабатывают сообщения и отображают их в игре.
 
 ```text
-+-------------------+        HTTPS REST        +---------------------------+
-| Roblox Server     | <----------------------> | Firebase Realtime DB      |
-| Luau Bridge 6.7   |   /server, /players,     | (firebase/firebase.rules) |
-| (3D Frame Bubbles)|   /messages, /verify_*   +-------------+-------------+
-+-------------------+                                        |
-                                     +-----------------------+-----------------------+
-                                     |                       |                       |
-                                     v                       v                       v
-                          +--------------------+  +--------------------+  +--------------------+
-                          | Android Overlay    |  | Windows Overlay    |  | Web / iOS PWA      |
-                          | (Pure SDK / Java)  |  | (Win32 / C++20)    |  | (Safari + PiP)     |
-                          +--------------------+  +--------------------+  +--------------------+
+              +-------------------------+
+              |     Roblox Server       |
+              |       SCP: Roleplay     |
+              |                         |
+              |   Серверная интеграция  |
+              +------------+------------+
+                           |
+                       HTTPS / REST
+                           |
+              +------------v------------+
+              |  Firebase Realtime DB   |
+              |                         |
+              |  Сообщения              |
+              |  Игроки и аккаунты      |
+              |  Каналы связи            |
+              +------------+------------+
+                           |
+                 +---------+---------+
+                 |                   |
+        +--------v--------+  +-------v---------+
+        | Windows Client  |  | Android Client  |
+        |                 |  |                 |
+        | C++ / Win32     |  | Java / Android  |
+        | Desktop Overlay |  | Floating Overlay|
+        +-----------------+  +-----------------+
 ```
 
-## Repository Layout
+Все клиенты работают с общей базой данных. Благодаря этому сообщения, отправленные с одной платформы, могут быть получены пользователями другой.
 
-* `android/` — Floating Android overlay app (`data/`, `domain/`, `ui/` layers, automatic Firebase token refresh, proximity filter, zero Gradle overhead).
-* `roblox-addon/` — Readable Luau bridge source (`src/bridge.lua`) with 3-tier adaptive head tracking, batched Firebase auto-cleanup, and a Python build script (`scripts/build_addon.py`) that outputs a compact `<35 KB` file for SCP:RP Server Addons.
-* `web-ios/` — Installable iOS/iPadOS Progressive Web App with Picture-in-Picture live chat feed and externalized `config.js`.
-* `desktop/` — Integration scaffold, `CMakeLists.example.txt`, and RAII/TokenManager C++ headers for the Windows overlay client.
-* `firebase/` — Hardened Realtime Database security rules (`firebase.rules.json`).
-* `.github/workflows/release.yml` — Automated CI/CD pipeline that builds signed `.apk`, Windows `.exe` (when `desktop/CMakeLists.txt` is present), `SCP_Global_Bridge_Slim.lua`, and `SCPGlobal-iOS-PWA.zip`, attaching them to GitHub Releases.
+## Структура репозитория
 
-## Quick Setup (GitHub Releases for `.exe` and `.apk`)
-
-1. Create a **new public repository** on GitHub and push this clean repository (never flip a private repo that has old secrets in Git history).
-2. In **Settings → Secrets and variables → Actions**, add the secrets listed in `SECURITY.md`.
-3. In **Settings → Actions → General → Workflow permissions**, enable **Read and write permissions**.
-4. Deploy `firebase/firebase.rules.json` in your Firebase Console → Realtime Database → Rules.
-5. Push a version tag (`git tag v5.5.0 && git push origin v5.5.0`) or create a release on GitHub.
-   GitHub Actions will automatically build and attach downloadable artifacts to `releases/latest`.
-
-## Local Builds
-
-### Roblox Luau Addon
-```bash
-FIREBASE_HOST="your-project.europe-west1.firebasedatabase.app" \
-FIREBASE_ROOT="/scp_global" \
-FIREBASE_AUTH_SECRET="optional_secret" \
-python3 roblox-addon/scripts/build_addon.py
+```text
+SCP-Global/
+│
+├── desktop/                  # Windows-приложение
+│   ├── src/
+│   └── CMakeLists.txt
+│
+├── app/                      # Android-приложение
+│   ├── src/
+│   └── AndroidManifest.xml
+│
+├── firebase/                 # Правила безопасности Firebase
+│
+├── .github/
+│   └── workflows/
+│       └── release.yml       # Автоматическая сборка
+│
+├── build_apk.sh              # Скрипт сборки Android
+├── README.md
+└── README_RU.md
 ```
-Output: `roblox-addon/dist/SCP_Global_Bridge_Slim.lua`.
 
-### Android APK (Linux / macOS)
+## Сборка проекта
+
+Для автоматизации сборки используется GitHub Actions. Workflow позволяет собирать приложения для Windows и Android, а при публикации новой версии — прикреплять готовые файлы к GitHub Release.
+
+### Windows
+
+Для самостоятельной сборки Windows-клиента потребуются:
+
+- Windows 10 или Windows 11;
+- Visual Studio с установленными компонентами C++;
+- CMake;
+- Windows SDK.
+
+После установки необходимых инструментов откройте PowerShell в корневой папке проекта и выполните:
+
+```powershell
+cmake -S desktop -B desktop/build -A x64
+cmake --build desktop/build --config Release
+```
+
+### Android
+
+Для сборки Android-приложения необходимы JDK 17 и Android SDK.
+
+В Linux-среде сборка запускается из корневой папки проекта:
+
 ```bash
-cd android
-export FIREBASE_HOST="your-project.europe-west1.firebasedatabase.app"
-export FIREBASE_WEB_API_KEY="YOUR_KEY"
-export ALLOW_DEV_KEYSTORE=1
 ./build_apk.sh
 ```
-Output: `android/build/SCPGlobal-Android.apk`. On Windows (without WSL), use `android/build_apk.bat`.
 
-### Web / iOS PWA
-Copy `web-ios/config.example.js` to `web-ios/config.js`, fill in your Firebase values, and deploy `web-ios/` to any HTTPS static host (Cloudflare Pages, Firebase Hosting, Netlify).
+Готовый APK формируется скриптом сборки.
+
+### GitHub Actions
+
+В репозитории настроен автоматический процесс сборки:
+
+1. Подготавливается окружение для Windows и Android.
+2. Выполняется сборка обоих приложений.
+3. Готовые файлы сохраняются как артефакты.
+4. При отправке тега версии `v*` запускается публикация GitHub Release.
+
+Пример создания новой версии:
+
+```bash
+git add -A
+git commit -m "Update SCP Global"
+git push origin main
+
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+После успешного выполнения сборки файлы можно найти в разделе Releases репозитория.
+
+## Firebase и настройка
+
+Для работы системы необходим собственный проект Firebase Realtime Database.
+
+В каталоге `firebase/` находятся правила безопасности базы данных. Перед запуском необходимо настроить Firebase и указать соответствующие параметры подключения в конфигурации приложений.
+
+Не рекомендуется размещать секретные ключи, пароли и приватные токены непосредственно в публичном репозитории.
+
+## Разработка
+
+SCP Global распространяется в виде исходного кода, чтобы другие разработчики могли изучать устройство проекта, находить ошибки и предлагать улучшения.
+
+Если вы нашли проблему или хотите предложить изменение, можно создать Issue или Pull Request в этом репозитории.
+
+## Примечание
+
+SCP Global — независимый проект, не связанный с Roblox Corporation или разработчиками SCP: Roleplay. Названия и материалы SCP используются в рамках соответствующей творческой вселенной.
