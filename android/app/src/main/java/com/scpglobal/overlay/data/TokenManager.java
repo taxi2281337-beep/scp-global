@@ -8,6 +8,8 @@ public final class TokenManager {
     private static final long REFRESH_MARGIN_SEC = 300L;
 
     private final String apiKey;
+    private final String authOrigin;
+    private final boolean legacyFirebase;
     private final AppPrefs prefs;
 
     private String idToken = "";
@@ -15,8 +17,10 @@ public final class TokenManager {
     private String authUid = "";
     private long expiresAtSec = 0L;
 
-    public TokenManager(String apiKey, AppPrefs prefs) {
+    public TokenManager(String apiKey, String authOrigin, boolean legacyFirebase, AppPrefs prefs) {
         this.apiKey = apiKey != null ? apiKey : "";
+        this.authOrigin = authOrigin != null ? authOrigin.replaceAll("/+$", "") : "";
+        this.legacyFirebase = legacyFirebase;
         this.prefs = prefs;
         if (prefs != null) {
             this.refreshToken = prefs.getRefreshToken();
@@ -47,7 +51,8 @@ public final class TokenManager {
 
     private boolean refreshExistingToken(long nowSec) {
         try {
-            String url = "https://securetoken.googleapis.com/v1/token?key=" + URLEncoder.encode(apiKey, "UTF-8");
+            String base = legacyFirebase ? "https://securetoken.googleapis.com" : authOrigin;
+            String url = base + "/v1/token?key=" + URLEncoder.encode(apiKey, "UTF-8");
             String form = "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(refreshToken, "UTF-8");
             HttpTransport.Response r = HttpTransport.request(url, "POST", form, "application/x-www-form-urlencoded");
             if (!r.isOk() || r.body.length() == 0) {
@@ -75,7 +80,8 @@ public final class TokenManager {
 
     private boolean signUpAnonymous(long nowSec) {
         try {
-            String url = "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + URLEncoder.encode(apiKey, "UTF-8");
+            String base = legacyFirebase ? "https://identitytoolkit.googleapis.com" : authOrigin;
+            String url = base + "/v1/accounts:signUp?key=" + URLEncoder.encode(apiKey, "UTF-8");
             JSONObject body = new JSONObject();
             body.put("returnSecureToken", true);
             HttpTransport.Response r = HttpTransport.json(url, "POST", body.toString());

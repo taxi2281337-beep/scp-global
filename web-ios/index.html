@@ -156,9 +156,11 @@
 <script>
 (() => {
   const cfg = window.SCP_CONFIG || {};
-  const host = String(cfg.FIREBASE_HOST || "").replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  const rawHost = String(cfg.FIREBASE_HOST || "").trim().replace(/\/+$/, "");
+  const ORIGIN = rawHost ? (/^https?:\/\//.test(rawHost) ? rawHost : ("https://" + rawHost)) : "";
+  const IS_LEGACY_FB = ORIGIN.includes("firebasedatabase.app") || ORIGIN.includes("firebaseio.com");
   const rootPath = String(cfg.FIREBASE_ROOT || "/scp_global");
-  const FB_BASE = host ? ("https://" + host + (rootPath.startsWith("/") ? rootPath : "/" + rootPath)) : "";
+  const FB_BASE = ORIGIN ? (ORIGIN + (rootPath.startsWith("/") ? rootPath : "/" + rootPath)) : "";
   const WEB_API_KEY = String(cfg.WEB_API_KEY || "");
 
   const state = {
@@ -211,7 +213,7 @@
 
     if (state.refreshToken) {
       try {
-        const r = await fetch("https://securetoken.googleapis.com/v1/token?key=" + encodeURIComponent(WEB_API_KEY), {
+        const r = await fetch((IS_LEGACY_FB ? "https://securetoken.googleapis.com" : ORIGIN) + "/v1/token?key=" + encodeURIComponent(WEB_API_KEY), {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
           body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(state.refreshToken)
@@ -231,7 +233,7 @@
     }
 
     try {
-      const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + encodeURIComponent(WEB_API_KEY), {
+      const r = await fetch((IS_LEGACY_FB ? "https://identitytoolkit.googleapis.com" : ORIGIN) + "/v1/accounts:signUp?key=" + encodeURIComponent(WEB_API_KEY), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ returnSecureToken: true })

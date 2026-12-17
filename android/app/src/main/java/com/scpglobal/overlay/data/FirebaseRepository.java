@@ -52,16 +52,26 @@ public final class FirebaseRepository {
     }
 
     private final String baseUrl;
+    private final boolean legacyFirebase;
     private final TokenManager tokenManager;
     private final Set<String> seenIds = new HashSet<String>();
     private final Random rng = new Random();
 
     public FirebaseRepository(AppPrefs prefs) {
-        String host = prefs.getFirebaseHost().replaceAll("^https?://", "").replaceAll("/+$", "");
+        String rawHost = prefs.getFirebaseHost() != null ? prefs.getFirebaseHost().trim() : "";
+        rawHost = rawHost.replaceAll("/+$", "");
+        String origin;
+        if (rawHost.startsWith("http://") || rawHost.startsWith("https://")) {
+            origin = rawHost;
+        } else {
+            origin = "https://" + rawHost;
+        }
         String root = prefs.getFirebaseRoot();
+        if (root == null || root.length() == 0) root = "/scp_global";
         if (!root.startsWith("/")) root = "/" + root;
-        this.baseUrl = "https://" + host + root;
-        this.tokenManager = new TokenManager(prefs.getWebApiKey(), prefs);
+        this.baseUrl = origin + root;
+        this.legacyFirebase = origin.contains("firebasedatabase.app") || origin.contains("firebaseio.com");
+        this.tokenManager = new TokenManager(prefs.getWebApiKey(), origin, this.legacyFirebase, prefs);
     }
 
     public boolean authenticate() {
@@ -197,6 +207,31 @@ public final class FirebaseRepository {
         String cleanCode = digits.toString();
         if (cleanCode.length() != 4) {
             return new VerifyResult(false, rr.userId, rr.username, "Введи 4 цифры кода над персонажем");
+        }
+
+        if (!legacyFirebase) {
+            try {
+                authenticate();
+                JSONObject body = new JSONObject();
+                body.put("robloxId", rr.userId);
+                body.put("code", cleanCode);
+                body.put("uid", tokenManager.getAuthUid());
+                body.put("username", rr.username);
+                HttpTransport.Response vr = authedRequest("/verify/complete", "POST", body.toString());
+                if (vr.isOk()) {
+                    JSONObject obj = new JSONObject(vr.body);
+                    JSONObject u = obj.optJSONObject("user");
+                    String serverName = (u != null) ? u.optString("username", rr.username) : rr.username;
+                    return new VerifyResult(true, rr.userId, serverName, "");
+                }
+                if (vr.code == 404) return new VerifyResult(false, rr.userId, rr.username, "Код ещё не появился. Зайди на сервер и нажми «Получить код».");
+                if (vr.code == 409) return new VerifyResult(false, rr.userId, rr.username, "Код уже использован. Запроси новый.");
+                if (vr.code == 410) return new VerifyResult(false, rr.userId, rr.username, "Срок действия кода истёк. Запроси новый.");
+                if (vr.code == 400) return new VerifyResult(false, rr.userId, rr.username, "Код не совпал. Проверь 4 цифры над персонажем.");
+                return new VerifyResult(false, rr.userId, rr.username, "Ошибка проверки кода (HTTP " + vr.code + ")");
+            } catch (Exception e) {
+                return new VerifyResult(false, rr.userId, rr.username, "Ошибка проверки кода");
+            }
         }
 
         HttpTransport.Response r = authedRequest("/verify_codes/" + rr.userId + ".json", "GET", null);

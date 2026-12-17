@@ -2,46 +2,36 @@
 #include <windows.h>
 #include <winhttp.h>
 
-namespace scp::core {
-
-// RAII wrapper for WinHTTP HINTERNET handles to guarantee leak-free cleanup on early returns.
 class ScopedHInternet {
 public:
     ScopedHInternet() noexcept = default;
-    explicit ScopedHInternet(HINTERNET handle) noexcept : handle_(handle) {}
-
-    ~ScopedHInternet() noexcept {
-        reset();
-    }
+    explicit ScopedHInternet(HINTERNET h) noexcept : m_handle(h) {}
+    ~ScopedHInternet() noexcept { reset(); }
 
     ScopedHInternet(const ScopedHInternet&) = delete;
     ScopedHInternet& operator=(const ScopedHInternet&) = delete;
 
-    ScopedHInternet(ScopedHInternet&& other) noexcept : handle_(other.handle_) {
-        other.handle_ = nullptr;
+    ScopedHInternet(ScopedHInternet&& other) noexcept : m_handle(other.m_handle) {
+        other.m_handle = nullptr;
     }
 
     ScopedHInternet& operator=(ScopedHInternet&& other) noexcept {
         if (this != &other) {
             reset();
-            handle_ = other.handle_;
-            other.handle_ = nullptr;
+            m_handle = other.m_handle;
+            other.m_handle = nullptr;
         }
         return *this;
     }
 
     void reset(HINTERNET next = nullptr) noexcept {
-        if (handle_ != nullptr) {
-            WinHttpCloseHandle(handle_);
-        }
-        handle_ = next;
+        if (m_handle) WinHttpCloseHandle(m_handle);
+        m_handle = next;
     }
 
-    HINTERNET get() const noexcept { return handle_; }
-    explicit operator bool() const noexcept { return handle_ != nullptr; }
+    HINTERNET get() const noexcept { return m_handle; }
+    explicit operator bool() const noexcept { return m_handle != nullptr; }
 
 private:
-    HINTERNET handle_ = nullptr;
+    HINTERNET m_handle = nullptr;
 };
-
-} // namespace scp::core

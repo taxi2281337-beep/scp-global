@@ -10,6 +10,51 @@ permissions:
   contents: write
 
 jobs:
+  build-windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure & Build Windows x64 EXE
+        shell: pwsh
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          BACKEND_CLIENT_KEY: ${{ secrets.BACKEND_CLIENT_KEY }}
+          FIREBASE_HOST: ${{ secrets.FIREBASE_HOST }}
+          FIREBASE_ROOT: ${{ secrets.FIREBASE_ROOT }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          DISCORD_APP_ID: ${{ secrets.DISCORD_APP_ID }}
+          OWNER_USER_ID: ${{ secrets.OWNER_USER_ID }}
+        run: |
+          $hostUrl = if ($env:BACKEND_URL) { $env:BACKEND_URL } else { $env:FIREBASE_HOST }
+          $apiKey  = if ($env:BACKEND_CLIENT_KEY) { $env:BACKEND_CLIENT_KEY } else { $env:FIREBASE_WEB_API_KEY }
+          $root    = if ($env:FIREBASE_ROOT) { $env:FIREBASE_ROOT } else { "/scp_global" }
+
+          if (-not $hostUrl -or -not $apiKey) {
+            Write-Error "Missing GitHub Secrets: set BACKEND_URL + BACKEND_CLIENT_KEY (or FIREBASE_HOST + FIREBASE_WEB_API_KEY)."
+            exit 1
+          }
+
+          cmake -S desktop -B desktop/build -G "Visual Studio 17 2022" -A x64 `
+            -DSCP_FIREBASE_HOST="$hostUrl" `
+            -DSCP_FIREBASE_ROOT="$root" `
+            -DSCP_FIREBASE_API_KEY="$apiKey" `
+            -DSCP_DISCORD_APP_ID="$env:DISCORD_APP_ID" `
+            -DSCP_OWNER_USER_ID="$env:OWNER_USER_ID"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          cmake --build desktop/build --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Copy-Item -Path "desktop/build/Release/scp_global_overlay.exe" -Destination "SCP-Global-Windows-x64.exe" -Force
+          Get-Item "SCP-Global-Windows-x64.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-dist
+          path: SCP-Global-Windows-x64.exe
+          if-no-files-found: error
+
   build-android:
     runs-on: ubuntu-latest
     steps:
@@ -22,6 +67,8 @@ jobs:
 
       - name: Build Signed Android APK
         env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          BACKEND_CLIENT_KEY: ${{ secrets.BACKEND_CLIENT_KEY }}
           FIREBASE_HOST: ${{ secrets.FIREBASE_HOST }}
           FIREBASE_ROOT: ${{ secrets.FIREBASE_ROOT }}
           FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
@@ -30,96 +77,64 @@ jobs:
           ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
           ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
         run: |
+          export FIREBASE_HOST="${BACKEND_URL:-$FIREBASE_HOST}"
+          export FIREBASE_WEB_API_KEY="${BACKEND_CLIENT_KEY:-$FIREBASE_WEB_API_KEY}"
+          export FIREBASE_ROOT="${FIREBASE_ROOT:-/scp_global}"
+
+          if [ -z "$FIREBASE_HOST" ] || [ -z "$FIREBASE_WEB_API_KEY" ]; then
+            echo "ERROR: Set BACKEND_URL + BACKEND_CLIENT_KEY (or FIREBASE_HOST + FIREBASE_WEB_API_KEY) in GitHub Secrets."
+            exit 1
+          fi
+
           if [ -n "$ANDROID_KEYSTORE_B64" ]; then
-            echo "$ANDROID_KEYSTORE_B64" | base64 -d > android/release.jks
+            printf '%s' "$ANDROID_KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > android/release.jks
             export ANDROID_KEYSTORE_PATH="$PWD/android/release.jks"
           else
             export ALLOW_DEV_KEYSTORE=1
           fi
+
           chmod +x android/build_apk.sh
           (cd android && ./build_apk.sh)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: android-apk
+          name: android-dist
           path: android/build/SCPGlobal-Android.apk
           if-no-files-found: error
 
-  build-addon-and-pwa:
+  build-pwa:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build Slim Roblox Luau Addon
-        env:
-          FIREBASE_HOST: ${{ secrets.FIREBASE_HOST }}
-          FIREBASE_ROOT: ${{ secrets.FIREBASE_ROOT }}
-          FIREBASE_AUTH_SECRET: ${{ secrets.FIREBASE_AUTH_SECRET }}
-        run: |
-          python3 roblox-addon/scripts/build_addon.py
-
       - name: Package Web/iOS PWA
         env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          BACKEND_CLIENT_KEY: ${{ secrets.BACKEND_CLIENT_KEY }}
           FIREBASE_HOST: ${{ secrets.FIREBASE_HOST }}
           FIREBASE_ROOT: ${{ secrets.FIREBASE_ROOT }}
           FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
         run: |
+          HOST_VAL="${BACKEND_URL:-$FIREBASE_HOST}"
+          KEY_VAL="${BACKEND_CLIENT_KEY:-$FIREBASE_WEB_API_KEY}"
+          ROOT_VAL="${FIREBASE_ROOT:-/scp_global}"
           cat > web-ios/config.js <<EOF
           window.SCP_CONFIG = {
-            FIREBASE_HOST: "${FIREBASE_HOST}",
-            FIREBASE_ROOT: "${FIREBASE_ROOT:-/scp_global}",
-            WEB_API_KEY: "${FIREBASE_WEB_API_KEY}"
+            FIREBASE_HOST: "${HOST_VAL}",
+            FIREBASE_ROOT: "${ROOT_VAL}",
+            WEB_API_KEY: "${KEY_VAL}"
           };
           EOF
           (cd web-ios && zip -r ../SCPGlobal-iOS-PWA.zip index.html manifest.json config.js apple-touch-icon.png icon-192.png icon-512.png)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: addon-and-pwa
-          path: |
-            roblox-addon/dist/SCP_Global_Bridge_Slim.lua
-            SCPGlobal-iOS-PWA.zip
-
-  build-windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Check Desktop CMakeLists.txt
-        id: check
-        shell: pwsh
-        run: |
-          if (Test-Path "desktop/CMakeLists.txt") {
-            "exists=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          } else {
-            "exists=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-            Write-Host "desktop/CMakeLists.txt not added yet; skipping Windows binary build."
-          }
-
-      - name: Configure & Build Windows Overlay (.exe)
-        if: steps.check.outputs.exists == 'true'
-        shell: pwsh
-        env:
-          FIREBASE_HOST: ${{ secrets.FIREBASE_HOST }}
-          FIREBASE_ROOT: ${{ secrets.FIREBASE_ROOT }}
-          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
-        run: |
-          $root = if ($env:FIREBASE_ROOT) { $env:FIREBASE_ROOT } else { "/scp_global" }
-          cmake -S desktop -B desktop/build -G "Visual Studio 17 2022" -A x64 `
-            -DSCP_FIREBASE_HOST="$env:FIREBASE_HOST" `
-            -DSCP_FIREBASE_ROOT="$root" `
-            -DSCP_FIREBASE_API_KEY="$env:FIREBASE_WEB_API_KEY"
-          cmake --build desktop/build --config Release
-          Compress-Archive -Path desktop/build/Release/scp_global_overlay.exe -DestinationPath SCPGlobal-Windows.zip
-
-      - uses: actions/upload-artifact@v4
-        if: steps.check.outputs.exists == 'true'
-        with:
-          name: windows-exe
-          path: SCPGlobal-Windows.zip
+          name: pwa-dist
+          path: SCPGlobal-iOS-PWA.zip
+          if-no-files-found: error
 
   publish-release:
-    needs: [build-android, build-addon-and-pwa, build-windows]
+    needs: [build-windows, build-android, build-pwa]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
@@ -128,9 +143,17 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Verify Release Assets
+        run: |
+          ls -lh release-assets
+          test -f release-assets/SCP-Global-Windows-x64.exe
+          test -f release-assets/SCPGlobal-Android.apk
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
-            release-assets/*
+            release-assets/SCP-Global-Windows-x64.exe
+            release-assets/SCPGlobal-Android.apk
+            release-assets/SCPGlobal-iOS-PWA.zip

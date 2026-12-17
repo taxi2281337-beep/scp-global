@@ -1,146 +1,49 @@
 # SCP Global
 
-**SCP Global** — кроссплатформенная система RP-чата для SCP: Roleplay. Проект разрабатывается для пользовательских серверов и позволяет организовать общение игроков независимо от того, каким клиентом они пользуются — Windows или Android.
+Клиентский оверлей чата для RP-сервера Area-124 в Roblox (Windows, Android и веб-клиент для iOS). Работает через Firebase Realtime Database, поддерживает рацию, фильтр дистанции и привязку аккаунта по 4-значному коду в игре.
 
-Основная задача SCP Global — сделать игровой чат более подходящим для ролевой игры. Вместо привычного списка сообщений система использует сообщения над персонажами, учитывает расстояние между игроками и поддерживает отдельные каналы общения.
+Серверный Luau-аддон для Roblox в репозиторий не входит.
 
-Проект включает два клиентских приложения и серверную часть, которая обеспечивает передачу игровых данных.
+## Скачать готовые сборки
 
-## Возможности
+Готовые `SCPGlobal-Windows.zip` и `SCPGlobal-Android.apk` публикуются в разделе **Releases**.
 
-- **3D RP-чат.** Сообщения отображаются над персонажами, а не только в отдельном окне.
-- **Дистанция отображения.** Видимость сообщений ограничивается расстоянием между игроками.
-- **Радиосвязь.** Отдельные каналы позволяют организовать общение через внутриигровую радиосвязь.
-- **Игровые аккаунты.** Для подтверждения связи между игровым профилем и клиентом используется четырёхзначный код.
-- **Общая система сообщений.** Пользователи Windows и Android могут обмениваться сообщениями через одну инфраструктуру.
-- **Firebase.** Для синхронизации и хранения необходимых данных используется Firebase Realtime Database.
+## Структура
 
-## Архитектура
+* `desktop/` — Windows-оверлей на C++20 (Direct2D/DirectComposition, WinHTTP, DXGI + OCR, Discord RPC).
+* `android/` — плавающий оверлей поверх Roblox на Android (чистый Android SDK, сборка через `build_apk.sh` / `build_apk.bat`).
+* `web-ios/` — веб-клиент (PWA) для Safari на iOS/iPadOS с выводом ленты в PiP.
+* `firebase/firebase.rules.json` — правила доступа к Realtime Database.
 
-Система построена на взаимодействии нескольких компонентов. Серверная интеграция получает игровые данные и передаёт их в Firebase, после чего клиентские приложения обрабатывают сообщения и отображают их в игре.
+## Конфигурация
 
-```text
-              +-------------------------+
-              |     Roblox Server       |
-              |       SCP: Roleplay     |
-              |                         |
-              |   Серверная интеграция  |
-              +------------+------------+
-                           |
-                       HTTPS / REST
-                           |
-              +------------v------------+
-              |  Firebase Realtime DB   |
-              |                         |
-              |  Сообщения              |
-              |  Игроки и аккаунты      |
-              |  Каналы связи            |
-              +------------+------------+
-                           |
-                 +---------+---------+
-                 |                   |
-        +--------v--------+  +-------v---------+
-        | Windows Client  |  | Android Client  |
-        |                 |  |                 |
-        | C++ / Win32     |  | Java / Android  |
-        | Desktop Overlay |  | Floating Overlay|
-        +-----------------+  +-----------------+
-```
+В коде нет зашитых ключей. Параметры Firebase передаются при сборке через переменные окружения (или GitHub Secrets), либо задаются локально:
 
-Все клиенты работают с общей базой данных. Благодаря этому сообщения, отправленные с одной платформы, могут быть получены пользователями другой.
+* **Windows:** положить `config.json` рядом с `scp_global_overlay.exe` (пример в `desktop/config.example.json`) или передать `-DSCP_FIREBASE_HOST`, `-DSCP_FIREBASE_ROOT`, `-DSCP_FIREBASE_API_KEY` в CMake.
+* **Android:** задать `FIREBASE_HOST`, `FIREBASE_WEB_API_KEY` и параметры keystore перед запуском `build_apk.sh` / `build_apk.bat` (для локального теста можно выставить `ALLOW_DEV_KEYSTORE=1`).
+* **Web / iOS:** скопировать `web-ios/config.example.js` в `web-ios/config.js` и заполнить свои поля.
 
-## Структура репозитория
+## Локальная сборка
 
-```text
-SCP-Global/
-│
-├── desktop/                  # Windows-приложение
-│   ├── src/
-│   └── CMakeLists.txt
-│
-├── app/                      # Android-приложение
-│   ├── src/
-│   └── AndroidManifest.xml
-│
-├── firebase/                 # Правила безопасности Firebase
-│
-├── .github/
-│   └── workflows/
-│       └── release.yml       # Автоматическая сборка
-│
-├── build_apk.sh              # Скрипт сборки Android
-├── README.md
-└── README_RU.md
-```
-
-## Сборка проекта
-
-Для автоматизации сборки используется GitHub Actions. Workflow позволяет собирать приложения для Windows и Android, а при публикации новой версии — прикреплять готовые файлы к GitHub Release.
-
-### Windows
-
-Для самостоятельной сборки Windows-клиента потребуются:
-
-- Windows 10 или Windows 11;
-- Visual Studio с установленными компонентами C++;
-- CMake;
-- Windows SDK.
-
-После установки необходимых инструментов откройте PowerShell в корневой папке проекта и выполните:
-
+Windows (Visual Studio 2022 + CMake):
 ```powershell
-cmake -S desktop -B desktop/build -A x64
-cmake --build desktop/build --config Release
+cd desktop
+.\build_windows.bat
 ```
 
-### Android
-
-Для сборки Android-приложения необходимы JDK 17 и Android SDK.
-
-В Linux-среде сборка запускается из корневой папки проекта:
-
+Android (Linux / macOS, требуется установленный Android SDK и JDK 17):
 ```bash
+cd android
+export FIREBASE_HOST="your-project.europe-west1.firebasedatabase.app"
+export FIREBASE_WEB_API_KEY="your-key"
+export ALLOW_DEV_KEYSTORE=1
 ./build_apk.sh
 ```
 
-Готовый APK формируется скриптом сборки.
+## Сборка релизов через GitHub Actions
 
-### GitHub Actions
+В **Settings → Secrets and variables → Actions** добавь:
+`FIREBASE_HOST`, `FIREBASE_ROOT`, `FIREBASE_WEB_API_KEY`, и опционально `DISCORD_APP_ID`, `OWNER_USER_ID`, `ANDROID_KEYSTORE_B64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEY_PASS`.
 
-В репозитории настроен автоматический процесс сборки:
-
-1. Подготавливается окружение для Windows и Android.
-2. Выполняется сборка обоих приложений.
-3. Готовые файлы сохраняются как артефакты.
-4. При отправке тега версии `v*` запускается публикация GitHub Release.
-
-Пример создания новой версии:
-
-```bash
-git add -A
-git commit -m "Update SCP Global"
-git push origin main
-
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-После успешного выполнения сборки файлы можно найти в разделе Releases репозитория.
-
-## Firebase и настройка
-
-Для работы системы необходим собственный проект Firebase Realtime Database.
-
-В каталоге `firebase/` находятся правила безопасности базы данных. Перед запуском необходимо настроить Firebase и указать соответствующие параметры подключения в конфигурации приложений.
-
-Не рекомендуется размещать секретные ключи, пароли и приватные токены непосредственно в публичном репозитории.
-
-## Разработка
-
-SCP Global распространяется в виде исходного кода, чтобы другие разработчики могли изучать устройство проекта, находить ошибки и предлагать улучшения.
-
-Если вы нашли проблему или хотите предложить изменение, можно создать Issue или Pull Request в этом репозитории.
-
-## Примечание
-
-SCP Global — независимый проект, не связанный с Roblox Corporation или разработчиками SCP: Roleplay. Названия и материалы SCP используются в рамках соответствующей творческой вселенной.
+В **Settings → Actions → General → Workflow permissions** включи **Read and write permissions**.
+После пуша тега вида `v5.5.0` workflow `.github/workflows/release.yml` соберёт `.exe`, `.apk` и архив `web-ios` и прикрепит их к релизу.

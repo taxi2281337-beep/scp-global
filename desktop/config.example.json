@@ -1,5 +1,7 @@
 {
   "firebaseHost": "your-project-default-rtdb.europe-west1.firebasedatabase.app",
   "firebaseRoot": "/scp_global",
-  "webApiKey": "YOUR_FIREBASE_WEB_API_KEY"
+  "webApiKey": "YOUR_FIREBASE_WEB_API_KEY",
+  "discordAppId": "",
+  "ownerUserId": ""
 }
